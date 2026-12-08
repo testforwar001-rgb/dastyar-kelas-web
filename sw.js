@@ -1,10 +1,19 @@
 /* دستیار مدیریت کلاس — Service Worker
    پوستهٔ برنامه cache-first است؛ پاسخ‌های API گیت‌هاب هرگز کش نمی‌شوند. */
-var SW_VERSION = 'final22';;
+var SW_VERSION = 'final26';
 var CACHE = 'dastyar-kelas-' + SW_VERSION;
 var SHELL = [
   './',
   './index.html',
+  './styles.css',
+  './core.js',
+  './students.js',
+  './exams-attendance.js',
+  './activities.js',
+  './reports.js',
+  './settings-sync.js',
+  './print-voice.js',
+  './main.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'
