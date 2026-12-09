@@ -9,14 +9,15 @@ let pos=0, n=0;
 while((pos=html.indexOf('<script',pos))>=0){
   const start=html.indexOf('>',pos)+1, end=html.indexOf('</script>',start);
   if(start<1||end<0) throw new Error('Malformed inline script');
-  new vm.Script(html.slice(start,end),{filename:'inline-'+n+'.js'});
+  const tag=html.slice(pos,start), m=/src="([^"]+)"/.exec(tag);
+  new vm.Script(m?fs.readFileSync(path.join(root,m[1]),'utf8'):html.slice(start,end),{filename:m?m[1]:'inline-'+n+'.js'});
   n++; pos=end+9;
 }
 const server=http.createServer((req,res)=>{
   const p=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
   const f=path.join(root,p==='/'?'index.html':p.slice(1));
   if(!f.startsWith(root)||!fs.existsSync(f)){res.writeHead(404);return res.end('Not found');}
-  res.setHeader('Content-Type',path.extname(f)==='.html'?'text/html; charset=utf-8':'application/octet-stream');
+  res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'})[path.extname(f)]||'application/octet-stream');
   fs.createReadStream(f).pipe(res);
 });
 (async()=>{

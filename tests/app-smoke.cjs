@@ -6,8 +6,8 @@ const { chromium } = require('playwright');
 const root = process.cwd();
 const htmlSource = fs.readFileSync(path.join(root,'index.html'),'utf8');
 let scriptPos=0, scriptNo=0;
-while((scriptPos=htmlSource.indexOf('<script',scriptPos))>=0){const scriptStart=htmlSource.indexOf('>',scriptPos)+1;const scriptEnd=htmlSource.indexOf('</script>',scriptStart);if(scriptStart<1||scriptEnd<0)throw new Error('Malformed inline script tag');new vm.Script(htmlSource.slice(scriptStart,scriptEnd),{filename:'index-inline-'+scriptNo+'.js'});scriptNo++;scriptPos=scriptEnd+9;}
-const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png'};
+while((scriptPos=htmlSource.indexOf('<script',scriptPos))>=0){const scriptStart=htmlSource.indexOf('>',scriptPos)+1;const scriptEnd=htmlSource.indexOf('</script>',scriptStart);if(scriptStart<1||scriptEnd<0)throw new Error('Malformed inline script tag');const tag=htmlSource.slice(scriptPos,scriptStart);const srcMatch=/src="([^"]+)"/.exec(tag);const code=srcMatch?fs.readFileSync(path.join(root,srcMatch[1]),'utf8'):htmlSource.slice(scriptStart,scriptEnd);new vm.Script(code,{filename:srcMatch?srcMatch[1]:'index-inline-'+scriptNo+'.js'});scriptNo++;scriptPos=scriptEnd+9;}
+const mime = {'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png'};
 const server = http.createServer((req,res)=>{
   const pathname = decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
   const file = path.join(root, pathname === '/' ? 'index.html' : pathname.slice(1));
@@ -28,6 +28,7 @@ const server = http.createServer((req,res)=>{
     pushedPayloads.push(JSON.parse(Buffer.from(body.content,'base64').toString('utf8')));
     return route.fulfill({status:200,contentType:'application/json',body:'{}'});
   });
+  page.on('dialog',d=>d.accept());
   const pageErrors=[];
   page.on('pageerror',e=>pageErrors.push(e.message));
   try{

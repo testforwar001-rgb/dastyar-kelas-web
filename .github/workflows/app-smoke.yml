@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'styles.css'
+      - '*.js'
       - 'sw.js'
       - 'manifest.webmanifest'
       - 'tests/**'
