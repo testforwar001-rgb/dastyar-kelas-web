@@ -67,7 +67,10 @@ async function ghGetFile(cfg){
   return meta;
 }
 function parseState(j){
-  var data=JSON.parse(b64dec(j.content));
+  var txt=j&&j.content?b64dec(j.content):'';
+  if(!txt.trim()) throw new Error('فایل همگام‌سازی روی گیت‌هاب خالی یا ناقص دریافت شد (اندازه: '+((j&&j.size)||0)+' بایت). نسخهٔ برنامه را تازه کنید یا فایل sync/state.json را در گیت‌هاب بررسی کنید');
+  var data;
+  try{ data=JSON.parse(txt); }catch(e){ throw new Error('محتوای فایل همگام‌سازی JSON معتبر نیست'); }
   if(!data||!data.db) throw new Error('ساختار فایل همگام‌سازی درست نیست');
   if(dbUnsafeId(data.db)!==null) throw new Error('شناسهٔ نامعتبر در فایل همگام‌سازی');
   return data;
