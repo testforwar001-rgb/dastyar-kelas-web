@@ -68,25 +68,85 @@ function printExamScores(examId){
     +'<div class="pfoot">میانگین کلاس در این آزمون: <b>'+faLevel(examAvg(examId))+'</b> · تعداد نمرهٔ ثبت‌شده: '+fa(examScores(examId).length)+' از '+fa(db.students.length)+'</div>';
   printDoc('لیست نمرات — '+e.title+' ('+e.subject+(e.date?' · '+e.date:'')+')',inner);
 }
-function exportJson(){
-  var payload={db:dbPayload(),rev:db._rev||0,updatedAt:new Date().toISOString()};
+/* پشتیبان: اطلاعات کلاس + تنظیمات برنامه (تم، تنظیمات گزارش عملکرد، آدرس همگام‌سازی). توکن فقط با رمز و رمزگذاری‌شده داخل فایل می‌رود. */
+function bkB64(buf){ var s='',a=new Uint8Array(buf); for(var i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
+function bkUnB64(str){ var s=atob(str), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+async function bkKey(pass,salt){
+  var km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function bkEncrypt(text,pass){
+  var salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+  var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},await bkKey(pass,salt),new TextEncoder().encode(text));
+  return {salt:bkB64(salt),iv:bkB64(iv),data:bkB64(ct)};
+}
+async function bkDecrypt(o,pass){
+  var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:bkUnB64(o.iv)},await bkKey(pass,bkUnB64(o.salt)),bkUnB64(o.data));
+  return new TextDecoder().decode(pt);
+}
+async function exportJson(){
+  var cfg=syncCfg(), perf='';
+  try{ perf=localStorage.getItem('dk_perf_cfg')||''; }catch(e){}
+  var settings={theme:currentTheme(),perfCfg:perf,sync:{url:cfg.url||'',noPhotos:!!cfg.noPhotos}};
+  var withToken=false;
+  if(cfg.token){
+    var pass=prompt('برای اینکه توکن گیت‌هاب هم داخل فایل پشتیبان باشد، یک رمز (حداقل ۶ نویسه) بنویسید؛ هنگام بازیابی همین رمز لازم است. اگر نمی‌خواهید توکن در فایل باشد، خالی بگذارید یا انصراف بزنید.');
+    if(pass){
+      if(pass.length<6){ toast('رمز باید حداقل ۶ نویسه باشد؛ پشتیبان گرفته نشد',true); return; }
+      try{ settings.tokenEnc=await bkEncrypt(cfg.token,pass); withToken=true; }
+      catch(e){ toast('رمزگذاری انجام نشد؛ پشتیبان بدون توکن گرفته می‌شود',true); }
+    }
+  }
+  var payload={db:dbPayload(),settings:settings,rev:db._rev||0,updatedAt:new Date().toISOString()};
   var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dastyar-kelas-backup.json'; document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
-  toast('فایل پشتیبان دانلود شد');
+  toast(withToken?'پشتیبان (با توکن رمزگذاری‌شده) دانلود شد':'فایل پشتیبان دانلود شد');
+}
+async function bkApplySettings(st){
+  var res={token:'none'};
+  if(!st||typeof st!=='object') return res;
+  try{
+    if(typeof st.theme==='string'&&THEMES.some(function(t){ return t.id===st.theme; })) setTheme(st.theme);
+    if(typeof st.perfCfg==='string'&&st.perfCfg&&st.perfCfg.length<20000){
+      try{ var o=JSON.parse(st.perfCfg); if(o&&typeof o==='object') localStorage.setItem('dk_perf_cfg',st.perfCfg); }catch(e){}
+    }
+    var c=syncCfg();
+    if(st.sync&&typeof st.sync==='object'){
+      if(typeof st.sync.url==='string'&&/^https:\/\/api\.github\.com\//.test(st.sync.url)) c.url=st.sync.url;
+      c.noPhotos=!!st.sync.noPhotos;
+    }
+    var te=st.tokenEnc;
+    if(te&&typeof te.salt==='string'&&typeof te.iv==='string'&&typeof te.data==='string'){
+      var pass=prompt('رمز فایل پشتیبان را بنویسید تا توکن گیت‌هاب هم بازیابی شود (خالی بگذارید تا بدون توکن ادامه دهد):');
+      if(pass){
+        try{ var t=await bkDecrypt(te,pass); if(/^[A-Za-z0-9_]{20,255}$/.test(t)){ c.token=t; res.token='ok'; } else res.token='bad'; }
+        catch(e){ res.token='wrongpass'; }
+      }
+    }
+    saveSyncCfg(c); updateSyncDot();
+  }catch(e){}
+  return res;
 }
 document.getElementById('importFile').addEventListener('change',function(ev){
   var f=ev.target.files[0]; if(!f) return;
   var rd=new FileReader();
-  rd.onload=function(){
+  rd.onload=async function(){
     try{
       var data=JSON.parse(rd.result);
       var nd=data.db||data;
       if(!nd||!Array.isArray(nd.students)) throw new Error('bad');
       if(dbUnsafeId(nd)!==null){ toast('فایل شناسهٔ نامعتبر دارد و بازیابی نشد',true); ev.target.value=''; return; }
       normalizeDb(nd); if(lvNeedsMig(nd)) migrateLevels(nd); nd._rev=data.rev||nd._rev||0;
-      if(!confirm('اطلاعات فعلی با فایل پشتیبان جایگزین شود؟')) return;
-      db=nd; saveDb(); render(); toast('بازیابی انجام شد ✅');
+      if(!confirm('اطلاعات فعلی با فایل پشتیبان جایگزین شود؟')) { ev.target.value=''; return; }
+      db=nd; saveDb();
+      var r=await bkApplySettings(data.settings);
+      render();
+      var msg='بازیابی انجام شد ✅';
+      if(r.token==='ok') msg+=' (تنظیمات و توکن هم بازیابی شد)';
+      else if(r.token==='wrongpass') msg+=' — رمز اشتباه بود؛ توکن بازیابی نشد و باید دوباره وارد شود';
+      else if(r.token==='bad') msg+=' — توکن داخل فایل معتبر نبود';
+      toast(msg, r.token==='wrongpass'||r.token==='bad');
     }catch(e){ toast('این فایل، پشتیبان معتبری نیست',true); }
     ev.target.value='';
   };

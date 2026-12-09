@@ -83,6 +83,17 @@ try{ syncDirty=localStorage.getItem('dk_dirty')==='1'; }catch(e){}
 function markDirty(){ syncDirty=true; try{localStorage.setItem('dk_dirty','1');}catch(e){} updateSyncDot(); }
 function saveDb(){ dlgCommit=null; try{localStorage.setItem(LS_DB,JSON.stringify(db)); markDirty(); if(navigator.onLine!==false) maybeAutoSync();}catch(e){toast('خطا در ذخیره‌سازی محلی؛ فضای ذخیره‌سازی دستگاه را بررسی کنید.',true);} }
 function dbPayload(){ return {students:db.students,exams:db.exams,scores:db.scores,plan:db.plan,attendance:db.attendance||[],groups:db.groups||[],gacts:db.gacts||[],acts:db.acts||[],wallnews:db.wallnews||[],quizzes:db.quizzes||[],qscores:db.qscores||{},behavior:db.behavior||[],meetings:db.meetings||[],descrep:db.descrep||{},descrepSubjects:db.descrepSubjects||[],descrepArchivedSubjects:db.descrepArchivedSubjects||[],descrepSubjectSelection:db.descrepSubjectSelection||{},costs:db.costs||[],timetable:db.timetable||defaultTimetable(),_lv:1}; }
+/* همگام‌سازی گیت‌هاب: اگر «بدون عکس» روشن باشد عکس دانش‌آموزان هرگز از دستگاه خارج نمی‌شود (پشتیبان دستی همچنان عکس دارد) */
+function dbPayloadSync(){
+  var p=dbPayload();
+  if(syncCfg().noPhotos) p.students=(p.students||[]).map(function(s){ var c=Object.assign({},s); delete c.photo; return c; });
+  return p;
+}
+function syncKeepLocalPhotos(nd){
+  var local={}; (db.students||[]).forEach(function(s){ if(s&&s.photo) local[s.id]=s.photo; });
+  (nd.students||[]).forEach(function(s){ if(local[s.id]) s.photo=local[s.id]; else delete s.photo; });
+}
+function setSyncNoPhotos(on){ var c=syncCfg(); c.noPhotos=!!on; saveSyncCfg(c); toast(on?'از این پس عکس‌ها در گیت‌هاب ذخیره نمی‌شوند؛ یک بار «ذخیره در گیت‌هاب» را بزنید':'عکس‌ها دوباره همراه اطلاعات در گیت‌هاب ذخیره می‌شوند'); }
 function syncCfg(){ try{return JSON.parse(localStorage.getItem(LS_CFG)||'{}');}catch(e){return {};} }
 function saveSyncCfg(c){ try{localStorage.setItem(LS_CFG,JSON.stringify(c));}catch(e){} }
 function uid(){return 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
