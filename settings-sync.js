@@ -26,6 +26,7 @@ function viewSettings(){
   h+='<div class="panel"><h3>☁️ همگام‌سازی با گیت‌هاب</h3>'
     +'<label class="f" for="s_url">نشانی همگام‌سازی</label><input id="s_url" dir="ltr" value="'+esc(cfg.url||PRESET_URL)+'">'
     +'<label class="f" for="s_token">توکن گیت‌هاب</label><input id="s_token" type="password" dir="ltr" placeholder="'+(cfg.token?'توکن ذخیره شده است — برای تغییر، دوباره وارد کنید':'توکن را اینجا وارد کنید')+'" autocomplete="off">'
+    +'<label class="chk" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="s_nophoto"'+(cfg.noPhotos?' checked':'')+' onchange="setSyncNoPhotos(this.checked)"> <span>عکس دانش‌آموزان در گیت‌هاب ذخیره نشود (فقط روی همین دستگاه بماند)</span></label>'
     +'<div class="btnrow"><button class="btn ghost" onclick="saveCfgOnly()">💾 ذخیرهٔ تنظیمات</button></div>'
     +'<div class="btnrow"><button class="btn" onclick="syncPush()">⬆️ ذخیره در گیت‌هاب</button><button class="btn ghost" onclick="syncPull(false)">⬇️ دریافت از گیت‌هاب</button></div>'
     +'<p class="hint">آخرین همگام‌سازی: '+(lastSyncAt?fa(new Date(lastSyncAt).toLocaleString('fa-IR')):'هنوز انجام نشده')+' · نسخهٔ داده: '+fa(db._rev||0)+'</p>'
@@ -97,7 +98,7 @@ async function syncPullCore(silent){
     var j=await ghGetFile(cfg);
     if(!j){ if(!silent) syncMsg('هنوز فایلی روی گیت‌هاب نیست؛ ابتدا «ذخیره در گیت‌هاب» را بزنید.',false); return false; }
     var data=parseState(j);
-    var nd=data.db; normalizeDb(nd); if(lvNeedsMig(nd)) migrateLevels(nd); nd._rev=data.rev||0;
+    var nd=data.db; normalizeDb(nd); if(cfg.noPhotos) syncKeepLocalPhotos(nd); if(lvNeedsMig(nd)) migrateLevels(nd); nd._rev=data.rev||0;
     db=nd; saveDb(); markSynced();
     if(curTab==='settings'){ render(); syncMsg('اطلاعات از گیت‌هاب دریافت و جایگزین شد ✅ (نسخهٔ '+fa(db._rev)+')',true); }
     else { render(); toast('همگام‌سازی انجام شد ✅'); }
@@ -123,7 +124,7 @@ async function syncPushCore(){
       sha=j.sha;
     }
     var newRev=(db._rev||0)+1;
-    var payload={db:dbPayload(),rev:newRev,updatedAt:new Date().toISOString()};
+    var payload={db:dbPayloadSync(),rev:newRev,updatedAt:new Date().toISOString()};
     var body={message:'dastyar-kelas sync rev '+newRev,content:b64enc(JSON.stringify(payload))};
     if(sha) body.sha=sha;
     var r=await fetch(cfg.url,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHeaders(cfg)),body:JSON.stringify(body)});
@@ -157,7 +158,7 @@ async function autoPush(){
       sha=j.sha;
     }
     var newRev=(db._rev||0)+1;
-    var payload={db:dbPayload(),rev:newRev,updatedAt:new Date().toISOString()};
+    var payload={db:dbPayloadSync(),rev:newRev,updatedAt:new Date().toISOString()};
     var body={message:'dastyar-kelas sync rev '+newRev,content:b64enc(JSON.stringify(payload))};
     if(sha) body.sha=sha;
     var r=await fetch(cfg.url,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHeaders(cfg)),body:JSON.stringify(body)});
