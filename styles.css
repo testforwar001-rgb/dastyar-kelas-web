@@ -313,6 +313,14 @@ header p{opacity:.95;font-weight:600}
 /* بدنه: تمام‌عرض روی گوشی */
 main{max-width:100%;width:100%;margin:0;padding:12px 13px 10px}
 @media(min-width:760px){ main{max-width:720px;margin:0 auto} }
+/* نسخهٔ وب (صفحهٔ بزرگ): تمام‌عرض با حاشیهٔ کنار؛ گوشی بدون تغییر */
+@media(min-width:900px){
+  main{max-width:none;margin:0;padding:18px clamp(20px,4vw,64px) 14px}
+  header{padding-left:clamp(20px,4vw,64px);padding-right:clamp(20px,4vw,64px)}
+  .sheet{max-width:760px}
+  #app .stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+}
+@media(min-width:1400px){ main{padding-left:clamp(64px,8vw,160px);padding-right:clamp(64px,8vw,160px)} }
 /* تیتر بخش‌ها: نوار گرادیانی به‌جای دایره */
 h2.sec{font-size:16.5px;margin:14px 2px 8px;color:var(--deep);display:flex;align-items:center;gap:8px}
 h2.sec::before{width:6px;height:19px;border-radius:3px;background:linear-gradient(180deg,var(--pri),var(--acc));box-shadow:none;margin:0;flex:none}
