@@ -60,11 +60,12 @@ function printClassReport(){
 function printExamScores(examId){
   var e=examById(examId); if(!e) return;
   if(!db.students.length){ toast('هنوز دانش‌آموزی ثبت نشده است',true); return; }
+  var anyFb=db.students.some(function(s){ return fbGet('e',examId,s.id).trim(); });
   var rows=db.students.map(function(s,i){
     var v=scoreOf(examId,s.id);
-    return '<tr><td>'+fa(i+1)+'</td><td>'+esc(s.name)+' '+esc(s.family)+'</td><td>'+(v===null?'—':scoreLabel(v))+'</td></tr>';
+    return '<tr><td>'+fa(i+1)+'</td><td>'+esc(s.name)+' '+esc(s.family)+'</td><td>'+(v===null?'—':scoreLabel(v))+'</td>'+(anyFb?'<td style="text-align:right">'+esc(fbGet('e',examId,s.id).trim())+'</td>':'')+'</tr>';
   }).join('');
-  var inner='<table><tr><th>ردیف</th><th>نام و نام خانوادگی</th><th>نمره</th></tr>'+rows+'</table>'
+  var inner='<table><tr><th>ردیف</th><th>نام و نام خانوادگی</th><th>نمره</th>'+(anyFb?'<th>بازخورد</th>':'')+'</tr>'+rows+'</table>'
     +'<div class="pfoot">میانگین کلاس در این آزمون: <b>'+faLevel(examAvg(examId))+'</b> · تعداد نمرهٔ ثبت‌شده: '+fa(examScores(examId).length)+' از '+fa(db.students.length)+'</div>';
   printDoc('لیست نمرات — '+e.title+' ('+e.subject+(e.date?' · '+e.date:'')+')',inner);
 }

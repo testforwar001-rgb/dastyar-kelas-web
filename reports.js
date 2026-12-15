@@ -27,11 +27,12 @@ function descrepForm(sid,term){
   var rows=subs.map(function(sub){
     return '<div class="srow"><span class="sname">'+esc(sub)+'</span><span class="lvlchips">'+LEVEL_LIST.map(function(lv){
       return '<button type="button" class="lvlchip lv'+lv+(descrepSel[sub]===lv?' on':'')+'" data-descrep-for="'+esc(sub)+'" data-lvl="'+lv+'" onclick="descrepChip(this)">'+LEVELS[lv]+'</button>';
-    }).join('')+'</span></div>';
+    }).join('')+'</span>'+fbBtnHtml('d',String(term),sid,sub)+'</div>';
   }).join('');
   openDlg(dlgHead('📋 کارنامهٔ توصیفی — '+termLabel(term))
     +'<div class="chips" style="margin:8px 0">'+TERM_KEYS.map(function(t){return '<button type="button" class="chip'+(String(term)===String(t.key)?' on':'')+'" onclick="switchDescrepTerm(\''+sid+'\',\''+t.key+'\')">'+t.label+'</button>';}).join('')+'</div>'
     +'<p class="hint">'+esc(s.name)+' '+esc(s.family)+' · برای هر درس یک سطح بزنید؛ لمس دوباره = پاک شدن. با بستن پنجره هم خودکار ذخیره می‌شود.</p>'
+    +fbAutoBtn('fbAutoSingle')
     +'<div class="scoregrid">'+rows+'</div>'
     +'<div class="btnrow"><button class="btn" onclick="saveDescrep()">💾 ذخیرهٔ کارنامه</button><button class="btn soft" onclick="printDescrep()">🖨 چاپ کارنامه</button></div>'
     +'<div class="btnrow"><button class="btn soft" onclick="closeDlg()">بستن</button></div>');
@@ -50,6 +51,7 @@ function descrepChip(btn){
   if(!descrepSel) descrepSel={};
   if(descrepSel[sub]===lv) delete descrepSel[sub]; else descrepSel[sub]=lv;
   btn.parentNode.querySelectorAll('.lvlchip').forEach(function(c){ c.classList.toggle('on', descrepSel[sub]!==undefined&&parseInt(c.getAttribute('data-lvl'),10)===descrepSel[sub]); });
+  if(window.fbRefreshAll) fbRefreshAll();
 }
 function persistDescrep(){
   if(!descrepCtx) return;
@@ -63,16 +65,22 @@ function saveDescrep(){ persistDescrep(); saveDb(); closeDlg(); render(); toast(
 function descrepSubjects(term){ return selectedDescrepSubjects(term); }
 /* بدنهٔ چاپی کارنامهٔ یک دانش‌آموز — منبع واحد برای چاپ تکی و چاپ گروهی.
    allSubs که باشد (چاپ گروهی) همهٔ درس‌ها می‌آیند و درسِ بدون سطح «—» می‌خورد؛ وگرنه فقط درس‌های ثبت‌شده. */
+function descrepFbTableHtml(s,term,subs,rec){
+  var any=subs.some(function(sub){ return fbGet('d',String(term),s.id,sub).trim(); });
+  return '<table><tr><th>درس</th><th>سطح</th>'+(any?'<th>بازخورد</th>':'')+'</tr>'+subs.map(function(sub){
+    return '<tr><td>'+esc(sub)+'</td><td>'+lvlLabel(rec[sub])+'</td>'+(any?'<td style="text-align:right">'+esc(fbGet('d',String(term),s.id,sub).trim())+'</td>':'')+'</tr>';
+  }).join('')+'</table>';
+}
 function descrepDocInner(s,term,allSubs){
   var rec=descrepOf(term,s.id); allSubs=allSubs||selectedDescrepSubjects(term);
   var inner='<table><tr><th>دانش‌آموز</th><td>'+esc(s.name)+' '+esc(s.family)+'</td><th>نام پدر</th><td>'+esc(s.father||'—')+'</td></tr>'
     +'<tr><th>کد دانش‌آموزی</th><td>'+esc(s.code||'—')+'</td><th>کلاس</th><td>۶/۴</td></tr></table>'
     +'<h3 style="margin:14px 0 6px;font-size:14px">کارنامهٔ توصیفی — '+termLabel(term)+'</h3>';
   if(allSubs){
-    inner+='<table><tr><th>درس</th><th>سطح</th></tr>'+allSubs.map(function(sub){ return '<tr><td>'+esc(sub)+'</td><td>'+lvlLabel(rec[sub])+'</td></tr>'; }).join('')+'</table>';
+    inner+=descrepFbTableHtml(s,term,allSubs,rec);
   }else{
     var subs=selectedDescrepSubjects(term);
-    inner+=(subs.length?'<table><tr><th>درس</th><th>سطح</th></tr>'+subs.map(function(sub){ return '<tr><td>'+esc(sub)+'</td><td>'+lvlLabel(rec[sub])+'</td></tr>'; }).join('')+'</table>':'<p>برای این دوره درسی انتخاب نشده است.</p>');
+    inner+=(subs.length?descrepFbTableHtml(s,term,subs,rec):'<p>برای این دوره درسی انتخاب نشده است.</p>');
   }
   inner+='<div class="pfoot" style="margin-top:20px">آموزگار کلاس: مریم خانمحمدی · دبستان دخترانه حافظ</div>';
   return inner;
@@ -123,13 +131,14 @@ function descrepGroupShow(){
   var rows=db.students.map(function(s){
     return '<div class="srow"><span class="avatar" style="width:32px;height:32px;font-size:13px">'+avatarHtml(s)+'</span><span class="sname">'+esc(s.name)+' '+esc(s.family)+'</span><span class="lvlchips">'+LEVEL_LIST.map(function(lv){
       return '<button type="button" class="lvlchip lv'+lv+(st[s.id]===lv?' on':'')+'" data-dscgrp-for="'+s.id+'" data-lvl="'+lv+'" onclick="dscGrpChip(this)">'+LEVELS[lv]+'</button>';
-    }).join('')+'</span></div>';
+    }).join('')+'</span>'+fbBtnHtml('g',term,s.id,sub)+'</div>';
   }).join('');
   openDlg(dlgHead('📋 ورود گروهی کارنامه — '+termLabel(term))
     +'<div class="kv"><span>دوره</span><span class="chips">'+TERM_KEYS.map(function(t){return '<button type="button" class="chip'+(String(term)===String(t.key)?' on':'')+'" onclick="dscGrpTerm(\''+t.key+'\')">'+t.label+'</button>';}).join('')+'</span></div>'
     +'<label class="f" for="dscGrpSubject">درس</label><select id="dscGrpSubject" onchange="dscGrpSubject(this.value)">'+subs.map(function(x){ return '<option value="'+esc(x)+'"'+(x===sub?' selected':'')+'>'+esc(x)+'</option>'; }).join('')+'</select>'
     +'<p class="hint">برای هر دانش‌آموز یک سطح بزنید؛ لمس دوباره = پاک شدن. عوض‌کردن درس یا نوبت، انتخاب‌ها را نگه می‌دارد و با بستن پنجره هم خودکار ذخیره می‌شود.</p>'
     +'<p class="hint" id="dscGrpProg">ثبت‌شده: '+fa(Object.keys(st).length)+' از '+fa(db.students.length)+'</p>'
+    +fbAutoBtn('fbAutoGroup')
     +'<div class="scoregrid">'+rows+'</div>'
     +'<div class="btnrow"><button class="btn" onclick="saveDescrepGroup()">💾 ذخیرهٔ کارنامه</button><button class="btn soft" onclick="closeDlg()">بستن</button></div>');
   dlgCommit=function(){ writeDescrepGroupStage(); saveDb(); };
@@ -147,6 +156,7 @@ function dscGrpChip(btn){
   var st=dscGrpStageFor(dscGrpCtx.term,dscGrpCtx.subject);
   if(st[sid]===lv) delete st[sid]; else st[sid]=lv;
   btn.parentNode.querySelectorAll('.lvlchip').forEach(function(c){ c.classList.toggle('on', st[sid]!==undefined&&parseInt(c.getAttribute('data-lvl'),10)===st[sid]); });
+  if(window.fbRefreshAll) fbRefreshAll();
   var p=document.getElementById('dscGrpProg');
   if(p) p.textContent='ثبت‌شده: '+fa(Object.keys(st).length)+' از '+fa(db.students.length);
 }

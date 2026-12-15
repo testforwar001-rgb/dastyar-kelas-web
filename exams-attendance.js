@@ -43,7 +43,7 @@ function saveExam(id){
 function delExam(id){
   var e=examById(id); if(!e) return;
   if(!confirm('آزمون «'+e.title+'» و نمره‌هایش حذف شود؟')) return;
-  db.exams=db.exams.filter(function(x){return x.id!==id;}); delete db.scores[id];
+  db.exams=db.exams.filter(function(x){return x.id!==id;}); delete db.scores[id]; if(db.fb&&db.fb.e) delete db.fb.e[id];
   saveDb(); render(); toast('حذف شد');
 }
 /* ===== شبکهٔ ورود سطح: تراشه‌های چهار سطح برای هر دانش‌آموز (لمس دوباره = پاک) ===== */
@@ -59,6 +59,7 @@ function gridChip(btn,kind){
   if(gridSel[sid]===lv) delete gridSel[sid]; else gridSel[sid]=lv;
   var wrap=btn.parentNode;
   wrap.querySelectorAll('.lvlchip').forEach(function(c){ c.classList.toggle('on', gridSel[sid]!==undefined&&parseInt(c.getAttribute('data-lvl'),10)===gridSel[sid]); });
+  if(window.fbRefreshAll) fbRefreshAll();
 }
 function scoreGrid(examId){
   var e=examById(examId); if(!e) return;
@@ -66,12 +67,13 @@ function scoreGrid(examId){
   gridSel={};
   db.students.forEach(function(s){ var v=scoreOf(examId,s.id); if(v!==null) gridSel[s.id]=v; });
   var rows=db.students.map(function(s){
-    return '<div class="srow"><label style="display:flex;align-items:center;gap:6px"><input class="bulkScorePick" type="checkbox" value="'+s.id+'" style="width:auto"> <span class="sname">'+esc(s.name)+' '+esc(s.family)+'</span></label>'+lvlChipsHtml('score',s.id,gridSel[s.id])+'</div>';
+    return '<div class="srow"><label style="display:flex;align-items:center;gap:6px"><input class="bulkScorePick" type="checkbox" value="'+s.id+'" style="width:auto"> <span class="sname">'+esc(s.name)+' '+esc(s.family)+'</span></label>'+lvlChipsHtml('score',s.id,gridSel[s.id])+fbBtnHtml('e',examId,s.id,e.subject)+'</div>';
   }).join('');
   openDlg(dlgHead('📝 ثبت سطح‌ها — '+esc(e.title))
     +'<p class="hint">'+esc(e.subject)+' · '+esc(e.date||'')+' · برای هر دانش‌آموز یک سطح بزنید؛ لمس دوبارهٔ همان سطح = شرکت نکرده. با بستن پنجره هم خودکار ذخیره می‌شود.</p>'
     +'<button class="btn soft block voiceBtn" style="margin:0 0 10px" onclick="startVoice()">🎤 فرمان صوتی</button>'
     +'<div class="formgrid" style="margin:8px 0"><div><label class="f" for="bulkScoreLevel">سطح مشترک برای افراد انتخاب‌شده</label><select id="bulkScoreLevel" onchange="bulkApplyGridLevel(\'score\',this.value)"><option value="">انتخاب سطح</option><option value="4">خیلی خوب</option><option value="3">خوب</option><option value="2">قابل قبول</option><option value="1">نیازمند تلاش</option></select></div><div><button class="btn soft" onclick="bulkPickAllScores(true)">انتخاب همه</button> <button class="btn soft" onclick="bulkPickAllScores(false)">لغو انتخاب</button></div></div>'
+    +'<div class="btnrow"><button type="button" class="btn soft" onclick="fbAutoExam(\''+examId+'\')">✨ بازخورد خودکار برای خانه‌های خالی (جملهٔ هم‌سطح)</button></div>'
     +'<div class="scoregrid">'+rows+'</div>'
     +'<div class="btnrow"><button class="btn" onclick="saveScores(\''+examId+'\')">💾 ذخیرهٔ نمرات</button><button class="btn soft" onclick="closeDlg()">انصراف</button></div>');
   var sel=gridSel;
