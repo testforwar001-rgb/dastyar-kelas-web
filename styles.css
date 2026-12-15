@@ -539,3 +539,13 @@ body.print-measure #printArea .print-page.compact .rep-foot{margin-top:5px;font-
   #printArea th{background:#FFF6D8;font-weight:800}
   #printArea .pfoot{margin-top:10px;font-size:12.5px}
 }
+
+/* بازخورد: کرکرهٔ جمله‌های پیشنهادی */
+.fbbtn{flex:none;opacity:.55}
+.fbbtn.has{opacity:1;background:#FFF3C4}
+.fbp{display:none;flex-basis:100%;width:100%;order:99;background:#FFFCF1;border:1px solid #F2E3A6;border-radius:12px;padding:8px 10px;margin-top:6px;max-height:320px;overflow:auto}
+.fbp.open{display:block}
+.fbhd{font-weight:700;font-size:12.5px;margin:8px 0 4px;color:#8a6d00}
+.fbopt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13.5px;line-height:1.7;cursor:pointer}
+.fbopt input{width:auto;flex:none;margin-top:6px}
+.fbtxt{width:100%;margin-top:8px;min-height:64px;font-family:inherit}

@@ -36,7 +36,7 @@ function safePhoto(p){ return (typeof p==='string'&&/^data:image\/(png|jpe?g|web
 function normalizeDb(d){
   (d.students||[]).forEach(function(s){ if(s&&s.photo!==undefined){ var p=safePhoto(s.photo); if(p) s.photo=p; else delete s.photo; } });
   d.students=d.students||[]; d.exams=d.exams||[]; d.scores=d.scores||{}; d.plan=d.plan||[]; d.attendance=d.attendance||[]; d.groups=d.groups||[]; d.gacts=d.gacts||[]; d.acts=d.acts||[]; d.wallnews=d.wallnews||[]; d.quizzes=d.quizzes||[]; d.qscores=d.qscores||{};
-  d.behavior=d.behavior||[]; d.meetings=d.meetings||[]; d.descrep=d.descrep||{}; d.descrepSubjectSelection=d.descrepSubjectSelection||{}; d.descrepSubjects=Array.isArray(d.descrepSubjects)?d.descrepSubjects:null; d.descrepArchivedSubjects=Array.isArray(d.descrepArchivedSubjects)?d.descrepArchivedSubjects:[]; d.costs=d.costs||[];
+  d.behavior=d.behavior||[]; d.meetings=d.meetings||[]; d.descrep=d.descrep||{}; if(!d.fb||typeof d.fb!=='object'||Array.isArray(d.fb)) d.fb={}; if(!d.fb.e||typeof d.fb.e!=='object') d.fb.e={}; if(!d.fb.d||typeof d.fb.d!=='object') d.fb.d={}; d.descrepSubjectSelection=d.descrepSubjectSelection||{}; d.descrepSubjects=Array.isArray(d.descrepSubjects)?d.descrepSubjects:null; d.descrepArchivedSubjects=Array.isArray(d.descrepArchivedSubjects)?d.descrepArchivedSubjects:[]; d.costs=d.costs||[];
   if(!d.timetable||!Array.isArray(d.timetable.days)) d.timetable=defaultTimetable();
   var td=defaultTimetable(); d.timetable.periodCount=Math.max(1,Math.min(8,Number(d.timetable.periodCount)||5));
   ['startTime','periodMinutes','breakAfter','breakMinutes'].forEach(function(k){if(d.timetable[k]===undefined)d.timetable[k]=td[k];});
@@ -82,7 +82,7 @@ var syncDirty=false, syncConflict=false, syncBusy=false;
 try{ syncDirty=localStorage.getItem('dk_dirty')==='1'; }catch(e){}
 function markDirty(){ syncDirty=true; try{localStorage.setItem('dk_dirty','1');}catch(e){} updateSyncDot(); }
 function saveDb(){ dlgCommit=null; try{localStorage.setItem(LS_DB,JSON.stringify(db)); markDirty(); if(navigator.onLine!==false) maybeAutoSync();}catch(e){toast('خطا در ذخیره‌سازی محلی؛ فضای ذخیره‌سازی دستگاه را بررسی کنید.',true);} }
-function dbPayload(){ return {students:db.students,exams:db.exams,scores:db.scores,plan:db.plan,attendance:db.attendance||[],groups:db.groups||[],gacts:db.gacts||[],acts:db.acts||[],wallnews:db.wallnews||[],quizzes:db.quizzes||[],qscores:db.qscores||{},behavior:db.behavior||[],meetings:db.meetings||[],descrep:db.descrep||{},descrepSubjects:db.descrepSubjects||[],descrepArchivedSubjects:db.descrepArchivedSubjects||[],descrepSubjectSelection:db.descrepSubjectSelection||{},costs:db.costs||[],timetable:db.timetable||defaultTimetable(),_lv:1}; }
+function dbPayload(){ return {students:db.students,exams:db.exams,scores:db.scores,plan:db.plan,attendance:db.attendance||[],groups:db.groups||[],gacts:db.gacts||[],acts:db.acts||[],wallnews:db.wallnews||[],quizzes:db.quizzes||[],qscores:db.qscores||{},behavior:db.behavior||[],meetings:db.meetings||[],descrep:db.descrep||{},fb:db.fb||{e:{},d:{}},descrepSubjects:db.descrepSubjects||[],descrepArchivedSubjects:db.descrepArchivedSubjects||[],descrepSubjectSelection:db.descrepSubjectSelection||{},costs:db.costs||[],timetable:db.timetable||defaultTimetable(),_lv:1}; }
 /* همگام‌سازی گیت‌هاب: اگر «بدون عکس» روشن باشد عکس دانش‌آموزان هرگز از دستگاه خارج نمی‌شود (پشتیبان دستی همچنان عکس دارد) */
 function dbPayloadSync(){
   var p=dbPayload();

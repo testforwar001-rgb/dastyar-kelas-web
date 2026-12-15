@@ -221,6 +221,7 @@ function delStudent(id){
   if(!confirm('«'+s.name+' '+s.family+'» و همهٔ نمره‌هایش حذف شود؟')) return;
   db.students=db.students.filter(function(x){return x.id!==id;});
   Object.keys(db.scores).forEach(function(eid){ if(db.scores[eid]) delete db.scores[eid][id]; });
+  if(db.fb){ Object.keys(db.fb.e||{}).forEach(function(k){ delete db.fb.e[k][id]; }); Object.keys(db.fb.d||{}).forEach(function(k){ delete db.fb.d[k][id]; }); }
   Object.keys(db.qscores||{}).forEach(function(qid){ if(db.qscores[qid]) delete db.qscores[qid][id]; });
   (db.attendance||[]).forEach(function(sn){ if(sn.marks) delete sn.marks[id]; });
   (db.groups||[]).forEach(function(g){ if(g.memberIds) g.memberIds=g.memberIds.filter(function(m){ return m!==id; }); });
