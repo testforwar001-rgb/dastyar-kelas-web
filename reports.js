@@ -191,7 +191,7 @@ function perfTag(cfg){
   return ' ('+ms.map(function(x){ return x.n; }).join('، ')+')';
 }
 /* کارنامه فقط نوبت‌ها صادر می‌شود، نه ماهانه — پس تیکش پیش‌فرض خاموش است و معلم موقع نوبت روشنش می‌کند. */
-function defaultPerfCfg(){ return {term:'1', months:[curJMonth()], layout:'full', actKind:'all', blocks:{id:1,att:1,quiz:1,act:1,beh:1,kar:0}}; }
+function defaultPerfCfg(){ return {term:'1', months:[curJMonth()], layout:'full', actKind:'all', blocks:{id:1,att:1,quiz:1,act:1,beh:1,fb:1,kar:0}}; }
 /* چیدمان فشردهٔ «نصف گزارش + نصف کارنامه در یک صفحه» فقط وقتی معنا دارد که کارنامه روشن باشد؛
    کارنامه که خاموش است، برگ عملکرد همهٔ صفحه را برای بخش‌های گزارش می‌گیرد. */
 function perfCompact(cfg){ return cfg.layout==='compact'&&!!cfg.blocks.kar; }
@@ -269,6 +269,19 @@ function perfCapLines(lines,cfg,cap){
   return lines.join('');
 }
 function truncTxt(t,n){ t=String(t||''); return t.length>n?t.slice(0,n)+'…':t; }
+/* بازخوردهای ثبت‌شدهٔ آموزگار برای یک دانش‌آموز: آزمون‌های بازهٔ انتخاب‌شده + درس‌های کارنامهٔ نوبت انتخاب‌شده */
+function perfExamFb(sid,months){
+  var out=[];
+  examsSorted().forEach(function(e){
+    if(!inMonths(e.date,months)) return;
+    var t=fbGet('e',e.id,sid).trim(); if(t) out.push({exam:e,text:t,score:scoreOf(e.id,sid)});
+  });
+  return out;
+}
+function perfDescFb(sid,term){
+  var out=[]; selectedDescrepSubjects(term).forEach(function(sub){ var t=fbGet('d',String(term),sid,sub).trim(); if(t) out.push({sub:sub,text:t}); });
+  return out;
+}
 function perfSheetHtml(s,cfg){
   cfg=cfg||perfCfg();
   var cp=perfCompact(cfg);
@@ -340,9 +353,24 @@ function perfSheetHtml(s,cfg){
         +(dmore?'<p class="prow">…</p>':'');
     } else h+='<p>مورد انضباطی در این بازه ثبت نشده است. 👏</p>';
   }
+  if(cfg.blocks.fb){
+    var xf=perfExamFb(s.id,cfg.months);
+    if(xf.length){
+      var fshow=xf, fmore=false;
+      if(cp&&fshow.length>3){ fshow=fshow.slice(0,3); fmore=true; }
+      h+='<h3 class="rep-h">۶) بازخورد آموزگار'+mTag+'</h3>'
+        +fshow.map(function(x){ return '<p class="prow">💬 '+esc(x.exam.subject)+' · '+esc(cp?truncTxt(x.exam.title,28):x.exam.title)+(x.exam.date?' · '+esc(x.exam.date):'')+(x.score!==null?' · '+lvlTag(x.score):'')+' — '+esc(cp?truncTxt(x.text,110):x.text)+'</p>'; }).join('')
+        +(fmore?'<p class="prow">…</p>':'');
+    }
+  }
   if(cfg.blocks.kar){
     h+='<div class="pdivider"><span>نیمهٔ دوم: کارنامه</span></div>'
       +descrepTableHtml(s,cfg.term,cp);
+    if(cfg.blocks.fb){
+      var df=perfDescFb(s.id,cfg.term), dshow2=df, dmore2=false;
+      if(cp&&dshow2.length>4){ dshow2=dshow2.slice(0,4); dmore2=true; }
+      if(df.length) h+=dshow2.map(function(x){ return '<p class="prow">💬 <b>'+esc(x.sub)+':</b> '+esc(cp?truncTxt(x.text,90):x.text)+'</p>'; }).join('')+(dmore2?'<p class="prow">…</p>':'');
+    }
   }
   if(s.parentNote) h+='<div class="rep-note"><b>توضیحات معلم:</b> '+esc(cp?truncTxt(s.parentNote,140):s.parentNote)+'</div>';
   if(cfg.blocks.kar) h+='<div class="psig"><div><div class="sigline"></div>امضای آموزگار<br>مریم خانمحمدی</div><div><div class="sigline"></div>امضای مدیر</div></div>';
@@ -363,7 +391,8 @@ function perfLoad(s,cfg){
   var na=studentActs(s.id).filter(function(a){ return inMonths(a.date,cfg.months); }).length
     +studentGroupActs(s.id).filter(function(a){ return inMonths(a.date,cfg.months); }).length
     +wallForStudent(s.id).filter(function(w){ return inMonths(w.date,cfg.months); }).length;
-  return att.absDates.length+att.lateDates.length+qz.taken+na+pb.disc.length;
+  var nf=cfg.blocks.fb?Math.min(3,perfExamFb(s.id,cfg.months).length)+(cfg.blocks.kar?Math.min(4,perfDescFb(s.id,cfg.term).length):0):0;
+  return att.absDates.length+att.lateDates.length+qz.taken+na+pb.disc.length+nf;
 }
 function perfPageWrap(s,cfg){
   var cls='perf-page';
@@ -659,6 +688,7 @@ function performanceSectionHtml(){
     +'<label><input type="checkbox" style="width:auto" id="perfBlk_quiz" '+(cfg.blocks.quiz?'checked':'')+' onchange="perfSetBlock(\'quiz\',this.checked)"> پرسش‌ها و میانگین</label>'
     +'<label><input type="checkbox" style="width:auto" id="perfBlk_act" '+(cfg.blocks.act?'checked':'')+' onchange="perfSetBlock(\'act\',this.checked)"> فعالیت‌ها</label>'
     +'<label><input type="checkbox" style="width:auto" id="perfBlk_beh" '+(cfg.blocks.beh?'checked':'')+' onchange="perfSetBlock(\'beh\',this.checked)"> انضباط</label>'
+    +'<label><input type="checkbox" style="width:auto" id="perfBlk_fb" '+(cfg.blocks.fb?'checked':'')+' onchange="perfSetBlock(\'fb\',this.checked)"> بازخورد آموزگار</label>'
     +'<label><input type="checkbox" style="width:auto" id="perfBlk_kar" '+(cfg.blocks.kar?'checked':'')+' onchange="perfSetBlock(\'kar\',this.checked)"> کارنامه</label>'
     +'</div>'
     +'<div class="btnrow"><button class="btn soft" onclick="descrepGroupForm(perfCfg().term)">📋 ورود گروهی کارنامه</button></div>'
