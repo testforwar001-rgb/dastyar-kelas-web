@@ -18,8 +18,12 @@ function emptyDb(){return {students:[],exams:[],scores:{},plan:[],attendance:[],
 /* ایمنی داده‌های ورودی (فایل پشتیبان / گیت‌هاب): شناسه‌ها داخل onclick می‌روند و عکس داخل src */
 var SAFE_ID_RE=/^[A-Za-z0-9_-]{1,80}$/;
 var ID_KEYS={id:1,studentId:1,examId:1,quizId:1,groupId:1};
+/* فایل همگام‌سازی با دفتر فنی مشترک است؛ بررسی شناسه فقط روی بخش‌های خودِ دستیار کلاس انجام می‌شود تا شناسه‌های بخش‌های دفتر فنی (مثل slog) همگام‌سازی را متوقف نکنند */
+var SYNC_CLASS_KEYS={students:1,exams:1,scores:1,plan:1,attendance:1,groups:1,gacts:1,acts:1,wallnews:1,quizzes:1,qscores:1,behavior:1,meetings:1,descrep:1,fb:1,descrepSubjectSelection:1,costs:1,timetable:1};
 function dbUnsafeId(d){
   var bad=null;
+  var root=(d&&d.db)?d.db:d;
+  if(!root||typeof root!=='object') return null;
   (function walk(o,depth){
     if(bad!==null||!o||typeof o!=='object'||depth>8) return;
     if(Array.isArray(o)){ for(var i=0;i<o.length&&bad===null;i++) walk(o[i],depth+1); return; }
@@ -29,7 +33,7 @@ function dbUnsafeId(d){
       if(ID_KEYS[k]&&typeof v==='string'&&!SAFE_ID_RE.test(v)){ bad=v; return; }
       if(v&&typeof v==='object') walk(v,depth+1);
     });
-  })(d&&d.db?d.db:d,0);
+  })((function(){ var scoped={}; Object.keys(root).forEach(function(k){ if(SYNC_CLASS_KEYS[k]) scoped[k]=root[k]; }); return scoped; })(),0);
   return bad;
 }
 function safePhoto(p){ return (typeof p==='string'&&/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(p))?p:''; }

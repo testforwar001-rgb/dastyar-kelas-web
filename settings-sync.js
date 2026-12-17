@@ -62,7 +62,8 @@ async function ghGetFile(cfg){
   if(r2.status===404) return null;
   if(!r2.ok) throw new Error('پاسخ گیت‌هاب: '+r2.status);
   var meta=await r2.json();
-  var r3=await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.raw+json'})});
+  var dl=(j&&j.download_url)||meta.download_url;
+  var r3=dl?await fetch(dl,{headers:ghHeaders(cfg)}):await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.raw+json'})});
   if(!r3.ok) throw new Error('پاسخ گیت‌هاب: '+r3.status);
   meta.content=b64enc(await r3.text()); meta.encoding='base64';
   return meta;
@@ -72,9 +73,21 @@ function parseState(j){
   if(!txt.trim()) throw new Error('فایل همگام‌سازی روی گیت‌هاب خالی یا ناقص دریافت شد (اندازه: '+((j&&j.size)||0)+' بایت). نسخهٔ برنامه را تازه کنید یا فایل sync/state.json را در گیت‌هاب بررسی کنید');
   var data;
   try{ data=JSON.parse(txt); }catch(e){ throw new Error('محتوای فایل همگام‌سازی JSON معتبر نیست'); }
-  if(!data||!data.db) throw new Error('ساختار فایل همگام‌سازی درست نیست');
+  if(data&&!data.db&&(Array.isArray(data.students)||Array.isArray(data.exams))) data={db:data,rev:data._rev||0,updatedAt:data.updatedAt||''};
+  if(!data||!data.db||typeof data.db!=='object') throw new Error('ساختار فایل همگام‌سازی درست نیست');
   if(dbUnsafeId(data.db)!==null) throw new Error('شناسهٔ نامعتبر در فایل همگام‌سازی');
   return data;
+}
+/* فایل همگام‌سازی با دفتر فنی مشترک است: هنگام ذخیره، بخش‌های دفتر فنی و فیلدهای اضافی پوشش (ext/by) از نسخهٔ روی سرور حفظ می‌شوند و فقط بخش‌های دستیار کلاس به‌روز می‌شوند */
+function syncMergedPayload(server){
+  var merged={};
+  if(server&&server.db&&typeof server.db==='object') Object.keys(server.db).forEach(function(k){ merged[k]=server.db[k]; });
+  var mine=dbPayloadSync();
+  Object.keys(mine).forEach(function(k){ merged[k]=mine[k]; });
+  var payload={};
+  if(server&&typeof server==='object') Object.keys(server).forEach(function(k){ payload[k]=server[k]; });
+  payload.db=merged; payload.rev=(db._rev||0)+1; payload.updatedAt=new Date().toISOString();
+  return payload;
 }
 function markSynced(){ lastSyncAt=new Date().toISOString(); try{localStorage.setItem('dk_last_sync',lastSyncAt);}catch(e){} syncDirty=false; syncConflict=false; try{localStorage.removeItem('dk_dirty');}catch(e){} updateSyncDot(); }
 /* نقطهٔ وضعیت همگام‌سازی در سربرگ + بنر غیرمسدودکنندهٔ تعارض */
@@ -123,8 +136,7 @@ async function syncPushCore(){
       }
       sha=j.sha;
     }
-    var newRev=(db._rev||0)+1;
-    var payload={db:dbPayloadSync(),rev:newRev,updatedAt:new Date().toISOString()};
+    var payload=syncMergedPayload(j?server:null); var newRev=payload.rev;
     var body={message:'dastyar-kelas sync rev '+newRev,content:b64enc(JSON.stringify(payload))};
     if(sha) body.sha=sha;
     var r=await fetch(cfg.url,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHeaders(cfg)),body:JSON.stringify(body)});
@@ -157,8 +169,7 @@ async function autoPush(){
       }
       sha=j.sha;
     }
-    var newRev=(db._rev||0)+1;
-    var payload={db:dbPayloadSync(),rev:newRev,updatedAt:new Date().toISOString()};
+    var payload=syncMergedPayload(j?server:null); var newRev=payload.rev;
     var body={message:'dastyar-kelas sync rev '+newRev,content:b64enc(JSON.stringify(payload))};
     if(sha) body.sha=sha;
     var r=await fetch(cfg.url,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHeaders(cfg)),body:JSON.stringify(body)});
