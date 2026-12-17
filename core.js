@@ -229,13 +229,13 @@ function sparkSvg(sid){
 }
 
 /* ===== ناوبری و رندر ===== */
-var curTab='dash', chartSubject='همه', stuSubject='همه', studentQuery='', detailStudent=null, detailGroup=null, detailWall=null;
+var curTab='dash', chartSubject='همه', stuSubject='همه', studentQuery='', detailStudent=null, detailGroup=null, detailWall=null, soonTitle='';
 var attDate='', attMarks=null, formPhoto='';
 var accordionOpenState={};
 var app=document.getElementById('app');
 document.querySelectorAll('#tabbar button').forEach(function(b){ b.addEventListener('click',function(){ go(b.getAttribute('data-tab')); }); });
 function scrollMainTop(){ var m=document.getElementById('app'); if(m) m.scrollTop=0; }
-function go(tab){ window.ttDraft=null; curTab=tab; detailStudent=null; detailGroup=null; detailWall=null; if(typeof openStuAcc!=='undefined') openStuAcc=null; render(); scrollMainTop(); }
+function go(tab){ window.ttDraft=null; curTab=tab; detailStudent=null; detailGroup=null; detailWall=null; soonTitle=''; if(typeof openStuAcc!=='undefined') openStuAcc=null; render(); scrollMainTop(); }
 function render(){
   document.querySelectorAll('#tabbar button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-tab')===curTab); });
   if(curTab==='dash') app.innerHTML=viewDash();
@@ -247,6 +247,7 @@ function render(){
   else if(curTab==='plan') app.innerHTML=viewPlan();
   else if(curTab==='timetable') app.innerHTML=viewTimetable();
   else if(curTab==='settings') app.innerHTML=viewSettings();
+  else if(curTab==='soon') app.innerHTML=viewSoon();
   bindView();
 }
 function makePanelsAccordion(){
@@ -283,6 +284,74 @@ function bindView(){
   document.querySelectorAll('[data-att]').forEach(function(c){ c.addEventListener('click',function(){ var p=c.getAttribute('data-att').split(':'); if(attMarks){ attMarks[p[0]]=p[1]; commitAttSilent(); } render(); }); });
 }
 
+/* ===== شبکهٔ کاشی‌های داشبورد (چیدمان آموزشگاهی) ===== */
+var TICONS={
+  grades:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9.5 13.5l2 2 3.5-4"/>',
+  discipline:'<path d="M13.5 4.5l6 6M10 8l6 6M4 20h9"/><path d="m12 3 7 7-2.5 2.5-7-7zM8.5 12.5 3 18l3 3 5.5-5.5"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  gallery:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m5 19 5-5 3 3 3-3 3 3"/>',
+  att:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9.5 15.5l2 2 3.5-4"/>',
+  news:'<path d="m4 11 14-5v12L4 13z"/><path d="M18 9a4 4 0 0 1 0 6M7 13v5a2 2 0 0 0 4 0v-4"/>',
+  poll:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 12h6M9 16h4"/>',
+  money:'<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6.5 9.5h.01M17.5 15.5h.01"/>',
+  content:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5z"/>',
+  exam:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4M9.5 9.5l2 2 3.5-4"/>',
+  online:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/><path d="m10.5 7.5 4 2.5-4 2.5z"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M7 14h3m4 0h3m-10 4h3m4 0h3"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  sign:'<path d="M4 20c3 0 4-1 6-3l7-7a2.1 2.1 0 0 0-3-3l-7 7c-2 2-3 3-3 6z"/><path d="M14 7l3 3"/>',
+  book:'<path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2z"/><path d="M12 6v14"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5a3 3 0 0 0 3 4M16 5h3a3 3 0 0 1-3 4M12 13v3M8.5 20h7M12 16l-1.5 4h3z"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  report:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 17v-3m3 3V9m3 8v-5"/>'
+};
+function tileHtml(icon,label,onclick,badge){
+  return '<button type="button" class="tile" onclick="'+onclick+'">'
+    +(badge?'<span class="tbadge">'+fa(badge)+'</span>':'')
+    +'<span class="tic"><svg viewBox="0 0 24 24" aria-hidden="true">'+TICONS[icon]+'</svg></span>'
+    +'<span class="tlbl">'+label+'</span></button>';
+}
+function negBeh30(){
+  var tn=todayDayNum();
+  return (db.behavior||[]).filter(function(b){ if(b.kind!=='neg') return false; var dn=jDayNum(b.date); return dn!==null&&(tn-dn)>=0&&(tn-dn)<=30; }).length;
+}
+function dashTilesHtml(){
+  var naN=needsAttention().length;
+  var ca=classAtt();
+  var absN=ca.lastCounts?ca.lastCounts.a:0;
+  var negN=negBeh30();
+  var planLeft=db.plan.filter(function(p){ return p.status!=='done'; }).length;
+  var t=[
+    ['grades','نمرات',"go('exams')",naN],
+    ['discipline','انضباطی',"go('performance')",negN],
+    ['mail','پیام‌ها',"go('students')",0],
+    ['gallery','گالری',"go('groups')",0],
+    ['att','حضور و غیاب',"go('attendance')",absN],
+    ['news','اخبار','scrollToReminder()',0],
+    ['poll','نظرسنجی',"goSoon('نظرسنجی')",0],
+    ['money','مالی','costsDlg()',0],
+    ['content','محتوای آموزشی',"go('plan')",0],
+    ['exam','آزمون آنلاین',"go('exams')",0],
+    ['online','کلاس آنلاین',"goSoon('کلاس آنلاین')",0],
+    ['cal','تکالیف و تقویم',"go('plan')",0],
+    ['folder','پروندهٔ الکترونیک',"go('students')",0],
+    ['sign','رضایت‌نامه',"goSoon('رضایت‌نامه')",0],
+    ['book','برنامهٔ مطالعه',"go('plan')",planLeft],
+    ['trophy','مسابقات',"goSoon('مسابقات')",0],
+    ['clock','برنامه‌ها',"go('timetable')",0],
+    ['report','گزارشات',"go('performance')",0]
+  ];
+  return '<div class="tilegrid">'+t.map(function(x){ return tileHtml(x[0],x[1],x[2],x[3]); }).join('')+'</div>';
+}
+function scrollToReminder(){ var el=document.getElementById('wkRem'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+function goSoon(title){ window.ttDraft=null; curTab='soon'; soonTitle=title; detailStudent=null; detailGroup=null; detailWall=null; render(); scrollMainTop(); }
+function viewSoon(){
+  return '<div class="soonwrap"><div class="soonicon">🧩</div><h2>'+esc(soonTitle||'این بخش')+'</h2>'
+    +'<p>این بخش هنوز ساخته نشده است.</p>'
+    +'<p class="hint">اگر این بخش را می‌خواهید، بگویید تا در نسخهٔ بعدی ساخته شود.</p>'
+    +'<button class="btn" onclick="go(\'dash\')">← بازگشت به داشبورد</button></div>';
+}
+
 /* ===== داشبورد ===== */
 function chartSvg(){
   var subs=['همه']; db.exams.forEach(function(e){ if(subs.indexOf(e.subject)<0) subs.push(e.subject); });
@@ -311,6 +380,7 @@ function viewDash(){
   var pp=planProgress();
   var na=needsAttention();
   var h='<div class="hero"><svg class="deco" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"><line x1="50" y1="6" x2="50" y2="18"/><line x1="50" y1="82" x2="50" y2="94"/><line x1="6" y1="50" x2="18" y2="50"/><line x1="82" y1="50" x2="94" y2="50"/><line x1="19" y1="19" x2="27" y2="27"/><line x1="73" y1="73" x2="81" y2="81"/><line x1="81" y1="19" x2="73" y2="27"/><line x1="27" y1="73" x2="19" y2="81"/></g><circle cx="50" cy="50" r="19" fill="#FFFFFF"/></svg><div class="sch">🏫 دبستان دخترانه حافظ</div><div class="cls">کلاس ۶/۴ — سال تحصیلی ۱۴۰۵ تا ۱۴۰۶</div><div class="tch">آموزگار: مریم خانمحمدی</div></div>';
+  h+=dashTilesHtml();
   h+='<div class="cards">'
     +'<div class="card"><div class="num">'+fa(db.students.length)+'</div><div class="lbl">دانش‌آموز</div></div>'
     +'<div class="card"><div class="num">'+fa(db.exams.length)+'</div><div class="lbl">آزمون ثبت‌شده</div></div>'
@@ -319,7 +389,7 @@ function viewDash(){
     +'</div>';
   h+='<button class="btn soft block" style="margin:12px 0" onclick="printClassReport()">🖨 چاپ داشبورد کلاس</button>';
   h+=voiceBtnHtml();
-  h+=todayScheduleHtml()+weeklyPlanReminderHtml();
+  h+=todayScheduleHtml()+'<div id="wkRem">'+weeklyPlanReminderHtml()+'</div>';
   if(na.length){
     h+='<div class="alertStrip"><h3>⚠️ هشدارها — نیازمند توجه ('+fa(na.length)+' نفر)</h3>'
       +na.map(function(x){ return '<button class="achip" onclick="studentPopup(\''+x.student.id+'\')">'+esc(x.student.name)+' '+esc(x.student.family)+' <span style="color:var(--warn);font-size:11.5px">'+esc(x.reasons[0])+'</span></button>'; }).join('')
