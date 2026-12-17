@@ -51,32 +51,62 @@ function saveCfgOnly(){ readCfgFromForm(); render(); toast('تنظیمات ذخ�
 function b64enc(str){ return btoa(unescape(encodeURIComponent(str))); }
 function b64dec(b64){ return decodeURIComponent(escape(atob(String(b64).replace(/\s/g,'')))); }
 function ghHeaders(cfg){ return { 'Authorization':'Bearer '+cfg.token, 'Accept':'application/vnd.github+json' }; }
+/* آیا این متن همان فایل همگام‌سازی است؟ پاسخ‌های فرادادهٔ گیت‌هاب (sha/size بدون db)
+   و پاسخ‌های خطا با این بررسی رد می‌شوند تا منبع بعدی امتحان شود. */
+function syncTxtOk(txt){
+  if(!txt||!txt.trim()) return false;
+  var d;
+  try{ d=JSON.parse(txt); }catch(e){ return false; }
+  return !!(d&&typeof d==='object'&&!Array.isArray(d)&&((d.db&&typeof d.db==='object')||Array.isArray(d.students)||Array.isArray(d.exams)));
+}
 async function ghGetFile(cfg){
-  var r=await fetch(cfg.url,{headers:ghHeaders(cfg)});
-  if(r.status===404) return null;
+  var errs=[];
   var j=null;
-  if(r.ok){ j=await r.json(); if(j&&(j.content||!j.size)) return j; }
-  else if(r.status!==403) throw new Error('پاسخ گیت‌هاب: '+r.status);
-  /* فایل بزرگ‌تر از ۱ مگابایت: sha و اندازه از نوع object و محتوا با نوع raw از خود api.github.com گرفته می‌شود.
-     download_url روی میزبان raw است و فرستادن هدر Authorization به آن پیش‌پرواز CORS می‌خواهد که آن میزبان رد می‌کند (Failed to fetch)؛
-     پس فقط اگر raw ناکام ماند، download_url بدون هدر Authorization (نشانی امضاشده خودش توکن دارد) امتحان می‌شود. */
-  var r2=await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.object+json'})});
-  if(r2.status===404) return null;
-  if(r2.status===403&&!(j&&j.sha)) throw new Error('پاسخ گیت‌هاب: '+r2.status);
-  var meta=(r2.ok?await r2.json():null)||j;
-  if(!meta||!meta.sha) throw new Error('پاسخ گیت‌هاب: '+r2.status);
-  var txt=null, rawErr=null;
   try{
-    var r3=await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.raw+json'})});
-    if(r3.ok) txt=await r3.text(); else rawErr=new Error('پاسخ گیت‌هاب: '+r3.status);
-  }catch(e){ rawErr=e; }
-  if(txt===null&&meta.download_url){
-    var r4=await fetch(meta.download_url);
-    if(r4.ok) txt=await r4.text(); else if(!rawErr) rawErr=new Error('پاسخ گیت‌هاب: '+r4.status);
+    var r=await fetch(cfg.url,{headers:ghHeaders(cfg)});
+    if(r.status===404) return null;
+    if(r.ok){ j=await r.json(); if(j&&(j.content||!j.size)) return j; }
+    else if(r.status!==403) throw new Error('پاسخ گیت‌هاب: '+r.status);
+  }catch(e){ if(e&&/پاسخ گیت‌هاب/.test(e.message)) throw e; errs.push('فراداده: '+(e&&e.message?e.message:e)); }
+  /* فایل بزرگ‌تر از ۱ مگابایت: sha و نشانی‌ها از نوع object گرفته می‌شود و محتوا به‌ترتیب از
+     Git Blobs (نشانی git_url فراداده)، نوع raw و download_url امتحان می‌شود. هر منبع فقط وقتی
+     پذیرفته می‌شود که بدنه‌اش واقعاً فایل همگام‌سازی باشد؛ پاسخ موفقِ فراداده (بدون db) رد و
+     منبع بعدی امتحان می‌شود و ردشدن شبکه‌ای هر منبع هم به منبع بعدی می‌رسد، نه به خطای خام.
+     download_url روی میزبان raw است و هدر Authorization به آن پیش‌پرواز CORS می‌خواهد که آن
+     میزبان رد می‌کند (Failed to fetch)؛ پس بدون هدر فرستاده می‌شود (نشانی امضاشده خودش توکن دارد). */
+  var meta=j;
+  try{
+    var r2=await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.object+json'})});
+    if(r2.status===404) return null;
+    if(r2.ok) meta=await r2.json();
+    else if(r2.status!==403||!(j&&j.sha)) throw new Error('پاسخ گیت‌هاب: '+r2.status);
+  }catch(e){ if(e&&/پاسخ گیت‌هاب/.test(e.message)) throw e; errs.push('فرادادهٔ object: '+(e&&e.message?e.message:e)); }
+  if(!meta||!meta.sha) throw new Error('دریافت فرادادهٔ فایل همگام‌سازی انجام نشد'+(errs.length?' ('+errs.join('؛ ')+')':''));
+  var rawH=Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.raw+json'});
+  var sources=[];
+  var blobUrl=meta.git_url||null;
+  if(!blobUrl){ var m=/^(.*\/repos\/[^/]+\/[^/]+)\/contents\//.exec(cfg.url); if(m) blobUrl=m[1]+'/git/blobs/'+meta.sha; }
+  if(blobUrl) sources.push({name:'بلاب گیت‌هاب',url:blobUrl,headers:rawH});
+  sources.push({name:'raw',url:cfg.url,headers:rawH});
+  if(meta.download_url) sources.push({name:'نشانی دانلود',url:meta.download_url,headers:null});
+  for(var i=0;i<sources.length;i++){
+    var s=sources[i];
+    try{
+      var rs=await fetch(s.url,s.headers?{headers:s.headers}:undefined);
+      if(!rs.ok){ errs.push(s.name+': پاسخ گیت‌هاب: '+rs.status); continue; }
+      var txt=await rs.text();
+      if(!syncTxtOk(txt)){
+        /* پاسخ بلاب با پوشش JSON (content base64) هم پذیرفته می‌شود */
+        var dec=null;
+        try{ var pj=JSON.parse(txt); if(pj&&pj.encoding==='base64'&&pj.content) dec=b64dec(pj.content); }catch(e2){}
+        if(dec!==null&&syncTxtOk(dec)) txt=dec;
+        else { errs.push(s.name+': پاسخ بدون ساختار فایل همگام‌سازی'); continue; }
+      }
+      meta.content=b64enc(txt); meta.encoding='base64';
+      return meta;
+    }catch(e){ errs.push(s.name+': '+(e&&e.message?e.message:e)); }
   }
-  if(txt===null) throw rawErr||new Error('دریافت محتوای فایل همگام‌سازی انجام نشد');
-  meta.content=b64enc(txt); meta.encoding='base64';
-  return meta;
+  throw new Error('دریافت محتوای فایل همگام‌سازی انجام نشد ('+errs.join('؛ ')+')');
 }
 function parseState(j){
   var txt=j&&j.content?b64dec(j.content):'';
