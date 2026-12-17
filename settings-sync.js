@@ -57,15 +57,25 @@ async function ghGetFile(cfg){
   var j=null;
   if(r.ok){ j=await r.json(); if(j&&(j.content||!j.size)) return j; }
   else if(r.status!==403) throw new Error('پاسخ گیت‌هاب: '+r.status);
-  /* فایل بزرگ‌تر از ۱ مگابایت (مثلاً با افزایش عکس‌ها): نشانی و sha از نوع object، محتوا از نوع raw */
+  /* فایل بزرگ‌تر از ۱ مگابایت: sha و اندازه از نوع object و محتوا با نوع raw از خود api.github.com گرفته می‌شود.
+     download_url روی میزبان raw است و فرستادن هدر Authorization به آن پیش‌پرواز CORS می‌خواهد که آن میزبان رد می‌کند (Failed to fetch)؛
+     پس فقط اگر raw ناکام ماند، download_url بدون هدر Authorization (نشانی امضاشده خودش توکن دارد) امتحان می‌شود. */
   var r2=await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.object+json'})});
   if(r2.status===404) return null;
-  if(!r2.ok) throw new Error('پاسخ گیت‌هاب: '+r2.status);
-  var meta=await r2.json();
-  var dl=(j&&j.download_url)||meta.download_url;
-  var r3=dl?await fetch(dl,{headers:ghHeaders(cfg)}):await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.raw+json'})});
-  if(!r3.ok) throw new Error('پاسخ گیت‌هاب: '+r3.status);
-  meta.content=b64enc(await r3.text()); meta.encoding='base64';
+  if(r2.status===403&&!(j&&j.sha)) throw new Error('پاسخ گیت‌هاب: '+r2.status);
+  var meta=(r2.ok?await r2.json():null)||j;
+  if(!meta||!meta.sha) throw new Error('پاسخ گیت‌هاب: '+r2.status);
+  var txt=null, rawErr=null;
+  try{
+    var r3=await fetch(cfg.url,{headers:Object.assign({},ghHeaders(cfg),{'Accept':'application/vnd.github.raw+json'})});
+    if(r3.ok) txt=await r3.text(); else rawErr=new Error('پاسخ گیت‌هاب: '+r3.status);
+  }catch(e){ rawErr=e; }
+  if(txt===null&&meta.download_url){
+    var r4=await fetch(meta.download_url);
+    if(r4.ok) txt=await r4.text(); else if(!rawErr) rawErr=new Error('پاسخ گیت‌هاب: '+r4.status);
+  }
+  if(txt===null) throw rawErr||new Error('دریافت محتوای فایل همگام‌سازی انجام نشد');
+  meta.content=b64enc(txt); meta.encoding='base64';
   return meta;
 }
 function parseState(j){
